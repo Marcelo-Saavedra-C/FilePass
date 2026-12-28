@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FilePass</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="container">
+    <header><h1>FilePass</h1><p>Envía archivos entre tus equipos</p></header>
+
+    <div class="card">
+      <div class="status-bar">
+        <span id="statusText" role="status">Conectando…</span>
+        <span id="statusIndicator" class="status-indicator"></span>
+      </div>
+
+      <p class="panel-instruction">Tu código</p>
+      <div id="myCode" class="code-display">------</div>
+
+      <div id="ask" class="file-card hidden">
+        <p id="askText" class="file-info-text"></p>
+        <button id="yes" class="btn btn-success">Aceptar</button>
+        <button id="trust" class="btn">Aceptar y agregar a contactos</button>
+        <button id="no" class="btn">Rechazar</button>
+        <button id="block" class="btn">Bloquear</button>
+      </div>
+
+      <div class="tabs">
+        <button id="sendTab" class="tab-btn active">Enviar</button>
+        <button id="boxTab" class="tab-btn">Carpetas</button>
+      </div>
+      <div id="sendPanel" class="stack">
+        <input id="to" class="code-input" maxlength="11" inputmode="numeric" placeholder="Código de destino" aria-label="Código de destino">
+        <input id="file" type="file" multiple aria-label="Archivos a enviar">
+        <button id="sendBtn" class="btn">Enviar archivos</button>
+      </div>
+      <div id="boxPanel" class="stack hidden">
+        <h2>Compartir desde mi carpeta</h2>
+        <input id="boxFiles" type="file" multiple aria-label="Archivos a compartir">
+        <label><input id="private" type="checkbox"> Privada, con contraseña</label>
+        <input id="boxPass" type="password" placeholder="Contraseña" aria-label="Contraseña de mi carpeta">
+        <button id="upload" class="btn">Subir archivos</button>
+        <button id="clear" class="btn">Vaciar mi carpeta</button>
+        <p id="boxMsg" class="panel-instruction">Los archivos duran como máximo 24 horas.</p>
+        <h2>Abrir la carpeta de otro</h2>
+        <input id="from" class="code-input" maxlength="11" inputmode="numeric" placeholder="Código" aria-label="Código de la carpeta">
+        <input id="fromPass" type="password" placeholder="Contraseña (si es privada)" aria-label="Contraseña">
+        <button id="open" class="btn">Ver archivos</button>
+        <div id="remote" class="stack"></div>
+      </div>
+      <div class="file-card">
+        <progress id="bar" value="0" max="1"></progress>
+        <button id="cancel" class="btn hidden">Cancelar</button>
+        <div id="downloads" class="stack"></div>
+      </div>
+    </div>
+
+    <details class="card">
+      <summary>Mi equipo y contactos</summary>
+      <p><label>Nombre <input id="name" maxlength="30"></label></p>
+      <p><label><input id="onlyContacts" type="checkbox"> Recibir solo de mis contactos</label></p>
+      <ul id="people"></ul>
+    </details>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

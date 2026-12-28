@@ -1,0 +1,258 @@
+const $ = (id) => document.getElementById(id);
+const CHUNK = 64 * 1024, MAX_BUFFER = 4 * 1024 * 1024;
+
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+const me = load('me', null) || {
+  secret: Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16)).join(''),
+  name: /Android/i.test(navigator.userAgent) ? 'Celular Android' : 'PC',
+};
+const contacts = load('contacts', {}); // id -> nombre
+const blocked = load('blocked', {});
+
+let ws, pc, channel, files = [], incoming, gotAll = false, busy = false, queue = Promise.resolve();
+
+const tx = (msg) => ws.readyState === 1 && ws.send(JSON.stringify(msg));
+const status = (t) => ($('statusText').textContent = t);
+const mb = (n) => (n / 1048576).toFixed(1) + ' MB';
+const total = (list) => list.reduce((n, f) => n + f.size, 0);
+const pretty = (c) => String(c || '').replace(/(\d{3})(?=\d)/g, '$1 ');
+const digits = (id) => $(id).value.replace(/\D/g, '');
+const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+for (const [id, v] of Object.entries(contacts)) if (typeof v === 'string') contacts[id] = { name: v };
+
+function connect() {
+  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
+  ws.onopen = () => tx({ type: 'HELLO', secret: me.secret, code: me.code, name: me.name });
+  ws.onmessage = (e) => { const m = JSON.parse(e.data); queue = queue.then(() => handle(m)).catch(fail); };
+  ws.onclose = (e) => {
+    $('statusIndicator').classList.remove('connected');
+    if (e.code === 4000) return status('FilePass está abierto en otra pestaña');
+    reset('Reconectando…');
+    setTimeout(connect, 3000);
+  };
+}
+
+async function handle(m) {
+  if (m.type === 'WELCOME') {
+    me.code = m.code; save('me', me);
+    $('myCode').textContent = pretty(m.code);
+    $('statusIndicator').classList.add('connected');
+    status('Listo');
+  } else if (m.type === 'INCOMING') {
+    const { id } = m.from;
+    // Bloqueados y desconocidos (en modo "solo contactos") se rechazan en silencio
+    if (blocked[id] || ($('onlyContacts').checked && !contacts[id])) return tx({ type: 'END' });
+    incoming = m; busy = true;
+    if (contacts[id]) { contacts[id].code = m.from.code; save('contacts', contacts); drawList(); }
+    $('askText').textContent = `${contacts[id]?.name || m.from.name} (${pretty(m.from.code)}) quiere enviarte ${m.files.length} archivo(s), ${mb(total(m.files))}: ${m.files.map((f) => f.name).join(', ')}`;
+    $('ask').classList.remove('hidden');
+    notify($('askText').textContent);
+  } else if (m.type === 'START') {
+    await start(m);
+  } else if (m.type === 'SIGNAL' && pc) {
+    if (m.data.sdp) {
+      await pc.setRemoteDescription(m.data.sdp);
+      if (m.data.sdp.type === 'offer') {
+        await pc.setLocalDescription();
+        tx({ type: 'SIGNAL', data: { sdp: pc.localDescription } });
+      }
+    } else await pc.addIceCandidate(m.data.candidate);
+  } else if (m.type === 'ENDED') {
+    reset(m.reason);
+  }
+}
+
+async function start({ initiator, iceServers }) {
+  pc = new RTCPeerConnection({ iceServers });
+  pc.onicecandidate = (e) => e.candidate && tx({ type: 'SIGNAL', data: { candidate: e.candidate } });
+  pc.onconnectionstatechange = () => pc && pc.connectionState === 'failed' && fail();
+  status('Conectando los equipos…');
+  if (!initiator) return (pc.ondatachannel = (e) => receive(e.channel));
+  channel = pc.createDataChannel('file');
+  channel.binaryType = 'arraybuffer';
+  channel.onopen = () => sendFile().catch(fail);
+  channel.onmessage = (e) => e.data === 'OK' && finish('Envío completado');
+  await pc.setLocalDescription();
+  tx({ type: 'SIGNAL', data: { sdp: pc.localDescription } });
+}
+
+async function sendFile() {
+  const ch = channel, list = files, all = total(list) || 1;
+  let sent = 0;
+  status('Enviando…');
+  ch.bufferedAmountLowThreshold = MAX_BUFFER / 2;
+  for (const f of list) {
+    for (let off = 0; off < f.size; off += CHUNK) {
+      const data = await f.slice(off, off + CHUNK).arrayBuffer();
+      if (ch.readyState !== 'open') return;
+      if (ch.bufferedAmount > MAX_BUFFER) await new Promise((ok) => (ch.onbufferedamountlow = ok));
+      ch.send(data);
+      sent += data.byteLength;
+      $('bar').value = sent / all;
+    }
+  }
+}
+
+function receive(ch) {
+  channel = ch;
+  ch.binaryType = 'arraybuffer';
+  const list = incoming.files, all = total(list) || 1;
+  let i = 0, got = 0, sum = 0, parts = [];
+  // Cierra cada archivo completo (también los vacíos) y pasa al siguiente
+  const flush = () => {
+    while (i < list.length && got >= list[i].size) {
+      const a = el('a', { className: 'btn btn-success', download: list[i].name, href: URL.createObjectURL(new Blob(parts)) }, 'Guardar ' + list[i].name);
+      $('downloads').append(a);
+      parts = []; got = 0; i++;
+    }
+    if (i === list.length && !gotAll) {
+      gotAll = true;
+      ch.send('OK');
+      notify('Archivos recibidos: ' + list.length);
+      status('Archivos recibidos');
+    }
+  };
+  ch.onopen = () => { status('Recibiendo…'); flush(); };
+  ch.onmessage = (e) => {
+    parts.push(e.data);
+    got += e.data.byteLength;
+    sum += e.data.byteLength;
+    $('bar').value = sum / all;
+    flush();
+  };
+}
+
+function finish(text) { tx({ type: 'END' }); reset(text); }
+function fail(e) { console.error(e); finish('No se pudo conectar. Intenta de nuevo'); }
+
+function reset(text) {
+  const old = pc;
+  pc = channel = incoming = null;
+  busy = false;
+  if (old) setTimeout(() => old.close(), 1000);
+  $('ask').classList.add('hidden');
+  $('cancel').classList.add('hidden');
+  $('sendBtn').disabled = false;
+  status(gotAll ? 'Archivos recibidos' : text);
+}
+
+async function notify(body) {
+  if (!document.hidden || window.Notification?.permission !== 'granted') return;
+  const reg = await navigator.serviceWorker.ready;
+  reg.showNotification('FilePass', { body, icon: 'icon-192.png', tag: 'filepass' });
+}
+
+function drawList() {
+  const button = (text, onclick) => el('button', { className: 'mini', onclick }, text);
+  const row = (name, code, ...actions) => el('li', {}, el('div', {}, el('strong', {}, name), el('small', {}, code ? pretty(code) : 'Código aún desconocido')), ...actions);
+  const store = () => { save('contacts', contacts); save('blocked', blocked); drawList(); };
+  $('people').replaceChildren(
+    ...Object.entries(contacts).map(([id, c]) => row(c.name, c.code,
+      button('Enviar', () => { $('to').value = pretty(c.code); tab('send'); }),
+      button('Renombrar', () => {
+        const input = el('input', { value: c.name, maxLength: 30 });
+        input.onchange = () => { c.name = input.value.trim() || c.name; store(); };
+        input.onblur = drawList;
+        $('people').querySelector(`[data-id="${id}"] strong`).replaceChildren(input);
+        input.focus();
+      }),
+      button('Quitar', () => { delete contacts[id]; store(); }))),
+    ...Object.entries(blocked).map(([id, name]) => row(name + ' (bloqueado)', '', button('Desbloquear', () => { delete blocked[id]; store(); }))));
+  Object.keys(contacts).forEach((id, n) => ($('people').children[n].dataset.id = id));
+}
+
+function tab(name) {
+  for (const t of ['send', 'box']) {
+    $(t + 'Panel').classList.toggle('hidden', t !== name);
+    $(t + 'Tab').classList.toggle('active', t === name);
+  }
+}
+
+async function api(url, options) {
+  const r = await fetch(url, options);
+  if (!r.ok) throw new Error(await r.text());
+  return r;
+}
+
+async function upload() {
+  const list = [...$('boxFiles').files];
+  const pass = $('private').checked ? $('boxPass').value : '';
+  if (!list.length) return ($('boxMsg').textContent = 'Elige al menos un archivo');
+  if ($('private').checked && !pass) return ($('boxMsg').textContent = 'Escribe una contraseña');
+  try {
+    for (const f of list) {
+      $('boxMsg').textContent = 'Subiendo ' + f.name + '…';
+      await api('/box/file?name=' + encodeURIComponent(f.name), { method: 'POST', body: f, headers: { 'x-secret': me.secret, 'x-code': me.code, 'x-pass': encodeURIComponent(pass), 'content-type': 'application/octet-stream' } });
+    }
+    $('boxMsg').textContent = 'Listo. Comparte tu código ' + pretty(me.code) + (pass ? ' y la contraseña' : '');
+  } catch (e) { $('boxMsg').textContent = e.message; }
+}
+
+async function openBox() {
+  $('remote').replaceChildren();
+  try {
+    const r = await api('/box/open', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: digits('from'), pass: $('fromPass').value }) });
+    const list = await r.json();
+    const rows = list.map((f) => el('label', {}, el('input', { type: 'checkbox', value: f.id }), ` ${f.name} (${mb(f.size)})`));
+    const get = el('button', { className: 'btn', onclick: async () => {
+      for (const box of $('remote').querySelectorAll('input:checked')) {
+        el('a', { href: '/box/file/' + box.value, download: '' }).click();
+        await new Promise((ok) => setTimeout(ok, 700));
+      }
+    } }, 'Descargar seleccionados');
+    $('remote').replaceChildren(...rows, get);
+  } catch (e) { $('remote').textContent = e.message; }
+}
+
+function answer(kind) {
+  if (!incoming) return;
+  const { id, name } = incoming.from;
+  if (kind === 'trust') { contacts[id] = { name, code: incoming.from.code }; save('contacts', contacts); }
+  if (kind === 'block') { blocked[id] = name; save('blocked', blocked); delete contacts[id]; save('contacts', contacts); }
+  drawList();
+  $('ask').classList.add('hidden');
+  if (kind === 'no' || kind === 'block') return finish('Rechazado');
+  $('downloads').replaceChildren();
+  gotAll = false;
+  $('bar').value = 0;
+  $('cancel').classList.remove('hidden');
+  tx({ type: 'ACCEPT' });
+}
+
+function askPermission() {
+  if (window.Notification?.permission === 'default') Notification.requestPermission();
+}
+
+$('file').onchange = (e) => (files = [...e.target.files]);
+$('sendBtn').onclick = () => {
+  const to = digits('to');
+  if (busy) return status('Termina la transferencia actual');
+  if (to.length !== 9 || !files.length) return status('Escribe el código de 9 dígitos y elige archivos');
+  if (files.length > 50) return status('Máximo 50 archivos por envío');
+  if (ws.readyState !== 1) return status('Sin conexión, espera un momento');
+  busy = true;
+  gotAll = false;
+  $('bar').value = 0;
+  $('sendBtn').disabled = true;
+  $('cancel').classList.remove('hidden');
+  status('Esperando que acepte…');
+  tx({ type: 'REQUEST', to, files: files.map((f) => ({ name: f.name, size: f.size })) });
+};
+$('sendTab').onclick = () => tab('send');
+$('boxTab').onclick = () => tab('box');
+$('upload').onclick = upload;
+$('open').onclick = openBox;
+$('clear').onclick = async () => { await api('/box', { method: 'DELETE', headers: { 'x-secret': me.secret } }); $('boxMsg').textContent = 'Carpeta vaciada'; };
+$('cancel').onclick = () => finish('Cancelado');
+['yes', 'trust', 'no', 'block'].forEach((k) => ($(k).onclick = () => answer(k)));
+$('name').value = me.name;
+$('name').onchange = (e) => { me.name = e.target.value.trim() || me.name; save('me', me); ws.close(); };
+$('onlyContacts').checked = load('onlyContacts', false);
+$('onlyContacts').onchange = (e) => save('onlyContacts', e.target.checked);
+document.addEventListener('click', askPermission, { once: true });
+
+navigator.serviceWorker?.register('sw.js');
+drawList();
+connect();

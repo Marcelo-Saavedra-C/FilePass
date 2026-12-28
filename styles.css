@@ -1,0 +1,290 @@
+/* --- VARIABLES GLOBALES --- */
+:root {
+  --bg: #0f172a;
+  --card-bg: #1e293b;
+  --accent: #38bdf8;
+  --accent-hover: #0284c7;
+  --text: #f8fafc;
+  --text-muted: #94a3b8;
+  --border: #334155;
+  --success: #22c55e;
+}
+
+/* --- RESETEO BÁSICO --- */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  padding: 1rem;
+}
+
+/* --- ESTRUCTURA Y LAYOUT --- */
+.container {
+  width: 100%;
+  max-width: 480px;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+header {
+  text-align: center;
+}
+
+header h1 {
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+header p {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  margin-top: 0.25rem;
+}
+
+.card {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 1.25rem;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+}
+
+/* --- BARRA DE ESTADO --- */
+.status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.85rem;
+}
+
+.status-indicator {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #eab308;
+  margin-right: 6px;
+}
+
+.status-indicator.connected {
+  background-color: var(--success);
+  box-shadow: 0 0 8px var(--success);
+}
+
+/* --- PESTAÑAS (TABS) --- */
+.tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--bg);
+  padding: 4px;
+  border-radius: 10px;
+  margin-bottom: 1.25rem;
+}
+
+.tab-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  padding: 0.6rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.tab-btn.active {
+  background: var(--card-bg);
+  color: var(--text);
+}
+
+/* --- PANELES Y CÓDIGO --- */
+.panel-instruction {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.code-display {
+  font-size: 2.2rem;
+  font-weight: 800;
+  letter-spacing: 4px;
+  color: var(--accent);
+  background: var(--bg);
+  padding: 0.75rem;
+  border-radius: 12px;
+  border: 1px dashed var(--border);
+  text-align: center;
+  margin: 1rem 0;
+  width: 100%;
+}
+
+/* FIX RESPONSIVO: Grupo de Input y Botón Conectar */
+.code-input-group {
+  display: flex;
+  flex-direction: row;
+  gap: 0.5rem;
+  margin: 1rem 0;
+  width: 100%;
+}
+
+.code-input {
+  flex: 1;
+  min-width: 0; /* Previene desbordamiento en Flexbox */
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 1.1rem;
+  text-align: center;
+  letter-spacing: 3px;
+  font-weight: 700;
+  outline: none;
+  padding: 0.6rem 0.5rem;
+}
+
+.code-input:focus {
+  border-color: var(--accent);
+}
+
+/* --- BOTONES --- */
+.btn {
+  background: var(--accent);
+  color: #0f172a;
+  border: none;
+  padding: 0.75rem 1rem;
+  font-weight: 700;
+  font-size: 0.9rem;
+  border-radius: 10px;
+  cursor: pointer;
+  width: 100%;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.btn:hover {
+  background: var(--accent-hover);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-auto {
+  width: auto;
+  flex-shrink: 0; /* Impide que el botón se reduzca excesivamente */
+  padding: 0.75rem 1rem;
+}
+
+.btn-success {
+  background: var(--success);
+  color: #ffffff;
+}
+
+/* --- ZONA DRAG AND DROP --- */
+.drop-zone {
+  border: 2px dashed var(--border);
+  border-radius: 12px;
+  padding: 1.5rem 1rem;
+  text-align: center;
+  background: rgba(15, 23, 42, 0.4);
+  cursor: pointer;
+  margin-top: 1rem;
+}
+
+.drop-zone.drag-over {
+  border-color: var(--accent);
+}
+
+.drop-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.drop-subtitle {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+/* --- TARJETAS Y BARRA DE PROGRESO --- */
+.file-card {
+  margin-top: 1rem;
+  background: var(--bg);
+  padding: 1rem;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.file-info-text {
+  font-size: 0.85rem;
+  word-break: break-all; /* Evita que nombres de archivo largos rompan la tarjeta */
+}
+
+.progress-bar-container {
+  width: 100%;
+  height: 8px;
+  background: var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.progress-bar {
+  height: 100%;
+  width: 0%;
+  background: var(--accent);
+  transition: width 0.2s;
+}
+
+/* --- UTILIDADES Y MEDIA QUERIES PARA MÓVILES EXTREMOS --- */
+.text-accent {
+  color: var(--accent);
+}
+
+.hidden {
+  display: none !important;
+}
+
+@media (max-width: 360px) {
+  .code-input-group {
+    flex-direction: column;
+  }
+  .btn-auto {
+    width: 100%;
+  }
+}
+
+progress { width: 100%; accent-color: var(--accent); }
+details p, #people { margin-top: 0.75rem; }
+#people { list-style: none; }
+
+.stack { display: flex; flex-direction: column; gap: 0.75rem; }
+.stack h2 { font-size: 1rem; margin-top: 0.5rem; }
+.stack .code-input { flex: none; width: 100%; }
+input:not([type=file], [type=checkbox]) { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 0.5rem; }
+.btn { white-space: normal; overflow-wrap: anywhere; }
+#people li { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; padding: 0.75rem 0; border-top: 1px solid var(--border); }
+#people li div { flex: 1; min-width: 9rem; }
+#people small { display: block; color: var(--text-muted); letter-spacing: 1px; }
+.mini { background: transparent; color: var(--accent); border: 1px solid var(--border); border-radius: 8px; padding: 0.4rem 0.6rem; cursor: pointer; }
