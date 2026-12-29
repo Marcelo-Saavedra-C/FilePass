@@ -73,7 +73,12 @@ async function start({ initiator, iceServers }) {
   channel = pc.createDataChannel('file');
   channel.binaryType = 'arraybuffer';
   channel.onopen = () => sendFile().catch(fail);
-  channel.onmessage = (e) => e.data === 'OK' && finish('Envío completado');
+  channel.onmessage = (e) => {
+    if (e.data !== 'OK') return;
+    finish('Envío completado. Puedes elegir otros archivos');
+    files = [];
+    $('file').value = '';
+  };
   await pc.setLocalDescription();
   tx({ type: 'SIGNAL', data: { sdp: pc.localDescription } });
 }
@@ -109,6 +114,8 @@ function receive(ch) {
     }
     if (i === list.length && !gotAll) {
       gotAll = true;
+      const clear = el('button', { className: 'mini', onclick: () => $('downloads').replaceChildren() }, 'Limpiar lista');
+      $('downloads').append(clear);
       ch.send('OK');
       notify('Archivos recibidos: ' + list.length);
       status('Archivos recibidos');
@@ -135,6 +142,7 @@ function reset(text) {
   $('ask').classList.add('hidden');
   $('cancel').classList.add('hidden');
   $('sendBtn').disabled = false;
+  $('bar').value = 0;
   status(gotAll ? 'Archivos recibidos' : text);
 }
 
@@ -171,7 +179,15 @@ function tab(name) {
 }
 
 async function api(url, options) {
-  const r = await fetch(url, options);
+  let r;
+  try { r = await fetch(url, options); }
+  catch {
+    // Un corte momentáneo: espera y reintenta una vez (no al subir, para no duplicar archivos)
+    const retry = !url.startsWith('/box/file');
+    if (retry) await new Promise((ok) => setTimeout(ok, 3000));
+    try { if (retry) r = await fetch(url, options); } catch {}
+    if (!r) throw new Error('No se pudo contactar al servidor. Revisa tu conexión, espera un minuto e inténtalo de nuevo');
+  }
   if (!r.ok) throw new Error(await r.text());
   return r;
 }
@@ -191,7 +207,7 @@ async function upload() {
 }
 
 async function openBox() {
-  $('remote').replaceChildren();
+  $('remote').textContent = 'Buscando…';
   try {
     const r = await api('/box/open', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: digits('from'), pass: $('fromPass').value }) });
     const list = await r.json();
@@ -218,6 +234,7 @@ function answer(kind) {
   gotAll = false;
   $('bar').value = 0;
   $('cancel').classList.remove('hidden');
+  $('to').value = pretty(incoming.from.code); // para responder sin reescribir el código
   tx({ type: 'ACCEPT' });
 }
 
