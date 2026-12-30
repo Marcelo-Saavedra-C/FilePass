@@ -345,3 +345,15 @@ body.list .tile .mini { margin: 0; white-space: nowrap; }
 .rows li div { flex-basis: 100%; }
 .rows small { display: block; color: var(--text-muted); }
 .rows button { flex: 1; }
+
+/* --- Botones y barra común --- */
+.viewbtn { align-self: auto; }
+.toolbar { display: flex; justify-content: flex-end; gap: 0.5rem; }
+.toolbar:has(+ .picked:empty) { display: none; }
+.toolbar .mini:not(.viewbtn) { margin-right: auto; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.btn.warn, .btn.warn:hover { background: transparent; color: #fca5a5; border: 1px solid #f87171; }
+.btn.danger, .btn.danger:hover { background: #dc2626; color: #fff; }
+.mini.danger { color: #fca5a5; border-color: #7f1d1d; }
+#downloads h2 { font-size: 1rem; text-align: center; }
+.file-info-text { word-break: normal; overflow-wrap: anywhere; }

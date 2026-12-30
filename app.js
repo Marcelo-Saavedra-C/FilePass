@@ -61,6 +61,7 @@ async function handle(m) {
     incoming = m; busy = true;
     if (contacts[id]) { contacts[id].code = m.from.code; save('contacts', contacts); drawList(); }
     $('askText').textContent = `${contacts[id]?.name || m.from.name} (${pretty(m.from.code)}) quiere enviarte ${m.files.length} archivo(s), ${mb(total(m.files))}: ${m.files.map((f) => f.name).join(', ')}`;
+    $('trust').classList.toggle('hidden', !!contacts[id]); // ya es contacto
     $('ask').classList.remove('hidden');
     notify($('askText').textContent);
   } else if (m.type === 'START') {
@@ -122,14 +123,12 @@ function receive(ch) {
   // Cierra cada archivo completo (también los vacíos) y pasa al siguiente
   const flush = () => {
     while (i < list.length && got >= list[i].size) {
-      const a = el('a', { className: 'btn btn-success', download: list[i].name, href: URL.createObjectURL(new Blob(parts)) }, 'Guardar ' + list[i].name);
-      $('downloads').append(a);
+      received.push({ name: list[i].name, size: list[i].size, url: URL.createObjectURL(new Blob(parts)) });
+      showReceived();
       parts = []; got = 0; i++;
     }
     if (i === list.length && !gotAll) {
       gotAll = true;
-      const clear = el('button', { className: 'mini', onclick: () => $('downloads').replaceChildren() }, 'Limpiar lista');
-      $('downloads').append(clear);
       ch.send('OK');
       notify('Archivos recibidos: ' + list.length);
       status('Archivos recibidos');
@@ -182,6 +181,48 @@ function drawNotes() {
   }));
 }
 
+let received = [];
+
+// Misma vista para recibidos y descargas: se marcan archivos y se bajan juntos
+function gallery(box, items) {
+  const chosen = new Set();
+  const get = el('button', { className: 'btn btn-success', disabled: true }, 'Descargar seleccionados');
+  const all = el('button', { className: 'mini' }, 'Seleccionar todo');
+  const paint = () => {
+    get.disabled = !chosen.size;
+    get.textContent = chosen.size ? `Descargar seleccionados (${chosen.size})` : 'Descargar seleccionados';
+    all.textContent = chosen.size === items.length ? 'Quitar selección' : 'Seleccionar todo';
+  };
+  const rows = items.map((f) => {
+    const check = el('input', { type: 'checkbox', ariaLabel: 'Seleccionar ' + f.name });
+    const item = tile(f.name, f.size, check);
+    check.onchange = () => { check.checked ? chosen.add(f) : chosen.delete(f); paint(); };
+    item.onclick = (e) => { if (e.target !== check) check.click(); };
+    item.draggable = true;
+    item.ondragstart = (e) => e.dataTransfer.setData('DownloadURL', `application/octet-stream:${f.name.replaceAll(':', '-')}:${f.url}`);
+    return item;
+  });
+  all.onclick = () => {
+    const mark = chosen.size !== items.length;
+    for (const row of rows) { const c = row.querySelector('input'); if (c.checked !== mark) c.click(); }
+  };
+  get.onclick = async () => {
+    for (const f of [...chosen]) {
+      el('a', { href: f.url, download: f.name }).click();
+      await new Promise((ok) => setTimeout(ok, 700));
+    }
+  };
+  const view = el('button', { className: 'mini viewbtn' });
+  box.replaceChildren(el('div', { className: 'toolbar' }, all, view), el('ul', { className: 'picked' }, ...rows), get);
+  setView(load('view', 'grid'));
+}
+
+function showReceived() {
+  gallery($('downloads'), received);
+  $('downloads').prepend(el('h2', {}, `Recibidos (${received.length})`));
+  $('downloads').append(el('button', { className: 'btn ghost', onclick: () => { received = []; $('downloads').replaceChildren(); } }, 'Limpiar recibidos'));
+}
+
 function setView(view) {
   document.body.classList.toggle('list', view === 'list');
   for (const b of document.querySelectorAll('.viewbtn')) b.textContent = view === 'list' ? '▦ Ver como cuadros' : '☰ Ver como lista';
@@ -202,7 +243,7 @@ function drawList() {
         $('people').querySelector(`[data-id="${id}"] strong`).replaceChildren(input);
         input.focus();
       }),
-      button('Quitar', () => { delete contacts[id]; store(); }))),
+      Object.assign(button('Quitar', () => { delete contacts[id]; store(); }), { className: 'mini danger' }))),
     ...Object.entries(blocked).map(([id, name]) => row(name + ' (bloqueado)', '', button('Desbloquear', () => { delete blocked[id]; store(); }))));
   Object.keys(contacts).forEach((id, n) => ($('people').children[n].dataset.id = id));
 }
@@ -301,22 +342,7 @@ async function openBox() {
   try {
     const r = await api('/box/open', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: digits('from'), pass: $('fromPass').value }) });
     const list = await r.json();
-    const rows = el('ul', { className: 'picked' }, ...list.map((f) => {
-      const url = location.origin + '/box/file/' + f.id;
-      const check = el('input', { type: 'checkbox', value: f.id, ariaLabel: 'Seleccionar ' + f.name });
-      const item = tile(f.name, f.size, check, el('a', { className: 'mini', href: url, download: f.name }, '⬇ Bajar'));
-      item.onclick = (e) => { if (!e.target.closest('a, input')) check.checked = !check.checked; };
-      item.draggable = true; // En Chrome y Edge de PC permite arrastrarlo al escritorio
-      item.ondragstart = (e) => e.dataTransfer.setData('DownloadURL', `application/octet-stream:${f.name.replaceAll(':', '-')}:${url}`);
-      return item;
-    }));
-    const get = el('button', { className: 'btn', onclick: async () => {
-      for (const box of $('remote').querySelectorAll('input:checked')) {
-        el('a', { href: '/box/file/' + box.value, download: '' }).click();
-        await new Promise((ok) => setTimeout(ok, 700));
-      }
-    } }, 'Descargar seleccionados');
-    $('remote').replaceChildren(rows, get);
+    gallery($('remote'), list.map((f) => ({ name: f.name, size: f.size, url: location.origin + '/box/file/' + f.id })));
   } catch (e) { $('remote').textContent = e.message; }
 }
 
@@ -328,6 +354,7 @@ function answer(kind) {
   drawList();
   $('ask').classList.add('hidden');
   if (kind === 'no' || kind === 'block') return finish('Rechazado');
+  received = [];
   $('downloads').replaceChildren();
   gotAll = false;
   $('bar').value = 0;
@@ -389,6 +416,6 @@ document.addEventListener('click', askPermission, { once: true });
 navigator.serviceWorker?.register('sw.js');
 drawList();
 drawNotes();
-for (const b of document.querySelectorAll('.viewbtn')) b.onclick = () => setView(document.body.classList.contains('list') ? 'grid' : 'list');
+document.addEventListener('click', (e) => e.target.closest('.viewbtn') && setView(document.body.classList.contains('list') ? 'grid' : 'list'));
 setView(load('view', 'grid'));
 connect();

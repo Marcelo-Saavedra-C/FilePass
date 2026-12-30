@@ -24,8 +24,10 @@
         <p id="askText" class="file-info-text"></p>
         <button id="yes" class="btn btn-success">Aceptar</button>
         <button id="trust" class="btn">Aceptar y agregar a contactos</button>
-        <button id="no" class="btn ghost">Rechazar</button>
-        <button id="block" class="btn ghost">Bloquear</button>
+        <div class="pair">
+          <button id="no" class="btn warn">Rechazar</button>
+          <button id="block" class="btn danger">Bloquear</button>
+        </div>
       </div>
       <nav class="tabs">
         <button id="sendTab" class="tab-btn active">Enviar</button>
@@ -38,8 +40,8 @@
           <strong>Arrastra archivos aquí</strong><span>o toca para elegirlos</span>
           <input id="file" type="file" multiple aria-label="Archivos a enviar">
         </label>
+        <div class="toolbar"><button type="button" class="mini viewbtn"></button></div>
         <ul id="fileList" class="picked"></ul>
-        <button type="button" class="mini viewbtn"></button>
         <button id="sendBtn" class="btn">Enviar archivos</button>
       </div>
       <div id="boxPanel" class="stack zone mine hidden">
@@ -49,14 +51,15 @@
           <strong>Arrastra archivos aquí</strong><span>o toca para elegirlos</span>
           <input id="boxFiles" type="file" multiple aria-label="Archivos para mi carpeta">
         </label>
+        <div class="toolbar"><button type="button" class="mini viewbtn"></button></div>
         <ul id="boxFilesList" class="picked"></ul>
         <label><input id="private" type="checkbox"> Privada, con contraseña</label>
         <input id="boxPass" type="password" placeholder="Contraseña" aria-label="Contraseña de mi carpeta">
-        <button type="button" class="mini viewbtn"></button>
         <button id="upload" class="btn">Subir a mi carpeta</button>
-        <button id="clear" class="btn ghost">Vaciar mi carpeta</button>
+        <button id="clear" class="btn warn">Vaciar mi carpeta</button>
         <p id="boxMsg" class="hint">Los archivos duran como máximo 24 horas.</p>
         <h2 id="mineTitle">Mi carpeta está vacía</h2>
+        <div class="toolbar"><button type="button" class="mini viewbtn"></button></div>
         <ul id="mineList" class="picked"></ul>
       </div>
       <div id="getPanel" class="stack zone other hidden">
@@ -65,7 +68,6 @@
         <input id="from" class="code-input" maxlength="11" inputmode="numeric" placeholder="Su código" aria-label="Código de la otra persona">
         <input id="fromPass" type="password" placeholder="Contraseña (si es privada)" aria-label="Contraseña">
         <button id="open" class="btn btn-success">Ver archivos</button>
-        <button type="button" class="mini viewbtn"></button>
         <div id="remote" class="stack"></div>
       </div>
       <div class="file-card">
