@@ -39,6 +39,7 @@
           <input id="file" type="file" multiple aria-label="Archivos a enviar">
         </label>
         <ul id="fileList" class="picked"></ul>
+        <button type="button" class="mini viewbtn"></button>
         <button id="sendBtn" class="btn">Enviar archivos</button>
       </div>
       <div id="boxPanel" class="stack zone mine hidden">
@@ -51,6 +52,7 @@
         <ul id="boxFilesList" class="picked"></ul>
         <label><input id="private" type="checkbox"> Privada, con contraseña</label>
         <input id="boxPass" type="password" placeholder="Contraseña" aria-label="Contraseña de mi carpeta">
+        <button type="button" class="mini viewbtn"></button>
         <button id="upload" class="btn">Subir a mi carpeta</button>
         <button id="clear" class="btn ghost">Vaciar mi carpeta</button>
         <p id="boxMsg" class="hint">Los archivos duran como máximo 24 horas.</p>
@@ -63,6 +65,7 @@
         <input id="from" class="code-input" maxlength="11" inputmode="numeric" placeholder="Su código" aria-label="Código de la otra persona">
         <input id="fromPass" type="password" placeholder="Contraseña (si es privada)" aria-label="Contraseña">
         <button id="open" class="btn btn-success">Ver archivos</button>
+        <button type="button" class="mini viewbtn"></button>
         <div id="remote" class="stack"></div>
       </div>
       <div class="file-card">
@@ -71,6 +74,11 @@
         <div id="downloads" class="stack"></div>
       </div>
     </div>
+
+    <section id="missed" class="card stack hidden">
+      <h2>🔔 Intentaron enviarte</h2>
+      <ul id="notes" class="rows"></ul>
+    </section>
 
     <details class="card">
       <summary>Mi equipo y contactos</summary>

@@ -331,3 +331,17 @@ summary { cursor: pointer; font-weight: 700; }
 .tile .x { position: absolute; top: 0; right: 0; width: 40px; height: 40px; background: none; border: 0; color: var(--text-muted); font-size: 1rem; cursor: pointer; }
 .tile input { position: absolute; top: 10px; left: 10px; width: 20px; height: 20px; }
 .tile .mini { display: inline-flex; align-items: center; text-decoration: none; margin-top: auto; }
+
+/* --- Vista de lista y avisos --- */
+.viewbtn { align-self: flex-end; }
+body.list .picked { grid-template-columns: 1fr; gap: 0.6rem; }
+body.list .picked li.tile { flex-direction: row; align-items: center; justify-content: flex-start; gap: 0.75rem; padding: 0.75rem; text-align: left; }
+body.list .tile .icon { font-size: 1.5rem; }
+body.list .tile .fname { flex: 1; min-width: 0; }
+body.list .tile .x, body.list .tile input { position: static; flex-shrink: 0; }
+body.list .tile .mini { margin: 0; white-space: nowrap; }
+.rows { list-style: none; }
+.rows li { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0.75rem; margin-bottom: 0.5rem; background: var(--bg); border-radius: 10px; }
+.rows li div { flex-basis: 100%; }
+.rows small { display: block; color: var(--text-muted); }
+.rows button { flex: 1; }

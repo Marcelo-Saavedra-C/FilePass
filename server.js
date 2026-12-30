@@ -17,6 +17,21 @@ PUBLIC.forEach((f) => app.get('/' + f, (req, res) => res.sendFile(path.join(__di
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 
 const online = new Map(); // código -> conexión
+const known = new Map();  // código -> id, para avisar a quien no está conectado
+const missed = new Map(); // código -> { id, list } de envíos que no llegaron
+
+function miss(code, from) {
+  const id = known.get(code);
+  if (!id || id === from.uid) return false;
+  const old = missed.get(code);
+  const list = (old?.id === id ? old.list : []).filter((n) => n.id !== from.uid);
+  list.push({ id: from.uid, code: from.code, name: from.name, count: from.files.length, at: Date.now() });
+  missed.set(code, { id, list: list.slice(-20) });
+  const target = online.get(code);
+  if (target?.uid === id) { send(target, { type: 'MISSED', list: missed.get(code).list }); missed.delete(code); }
+  return true;
+}
+
 const hits = new Map();   // IP -> envíos recientes
 
 // Carpetas compartidas: temporales, se borran a las 24 h o al reiniciarse el servidor
@@ -165,7 +180,11 @@ wss.on('connection', (ws, req) => {
       ws.code = code;
       ws.name = String(m.name || 'Equipo').slice(0, 30);
       online.set(code, ws);
-      return send(ws, { type: 'WELCOME', code });
+      known.set(code, ws.uid);
+      send(ws, { type: 'WELCOME', code });
+      const notes = missed.get(code);
+      if (notes?.id === ws.uid) { send(ws, { type: 'MISSED', list: notes.list }); missed.delete(code); }
+      return;
     }
     if (!ws.code) return;
 
@@ -173,15 +192,21 @@ wss.on('connection', (ws, req) => {
       const target = online.get(String(m.to));
       const fail = (reason) => send(ws, { type: 'ENDED', reason });
       if (tooMany(ip)) return fail('Demasiados intentos, espera un minuto');
-      if (!target || target === ws) return fail('Ese código no está conectado');
-      if (ws.peer || target.peer) return fail('El equipo está ocupado');
+      if (target === ws || ws.peer) return fail('No puedes enviar ahora a ese código');
+      ws.files = [].concat(m.files || []).slice(0, 50).map((f) => ({ name: String(f.name).slice(0, 200), size: Number(f.size) || 0 }));
+      if (!target) return fail(miss(String(m.to), ws) ? 'No está conectado. Le dejamos un aviso' : 'Ese código no está conectado');
+      if (target.peer) { miss(target.code, ws); return fail('Está ocupado. Le dejamos un aviso'); }
       ws.peer = target;
       target.peer = ws;
-      ws.files = [].concat(m.files || []).slice(0, 50).map((f) => ({ name: String(f.name).slice(0, 200), size: Number(f.size) || 0 }));
       ws.sender = true;
       target.sender = false;
       send(target, { type: 'INCOMING', from: { id: ws.uid, code: ws.code, name: ws.name }, files: ws.files });
-      ws.timer = setTimeout(() => { unlink(ws, 'Sin respuesta'); send(ws, { type: 'ENDED', reason: 'Sin respuesta' }); }, 60000);
+      ws.timer = setTimeout(() => { unlink(ws, 'Sin respuesta'); miss(target.code, ws); send(ws, { type: 'ENDED', reason: 'Sin respuesta' }); }, 60000);
+    } else if (m.type === 'NUDGE') {
+      const target = online.get(String(m.to));
+      const ok = target && !tooMany(ip);
+      if (ok) send(target, { type: 'NUDGE', from: { id: ws.uid, code: ws.code, name: ws.name } });
+      send(ws, { type: 'INFO', text: ok ? 'Le pedimos que lo reenvíe' : 'No está conectado ahora, intenta más tarde' });
     } else if (m.type === 'ACCEPT') {
       const from = ws.peer;
       if (!from || ws.sender || ws.accepted) return;

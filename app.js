@@ -40,10 +40,24 @@ async function handle(m) {
     $('myCode').textContent = pretty(m.code);
     $('statusIndicator').classList.add('connected');
     status('Listo');
+  } else if (m.type === 'MISSED') {
+    for (const n of m.list.filter((n) => allowed(n.id))) notes[n.id] = n;
+    save('notes', notes);
+    drawNotes();
+    notify('Intentaron enviarte archivos');
+  } else if (m.type === 'NUDGE') {
+    if (!allowed(m.from.id)) return;
+    $('to').value = pretty(m.from.code);
+    tab('send');
+    status(`${contacts[m.from.id]?.name || m.from.name} pide tus archivos: elígelos y pulsa Enviar`);
+    notify('Te piden reenviar archivos');
+  } else if (m.type === 'INFO') {
+    status(m.text);
   } else if (m.type === 'INCOMING') {
     const { id } = m.from;
     // Bloqueados y desconocidos (en modo "solo contactos") se rechazan en silencio
     if (blocked[id] || ($('onlyContacts').checked && !contacts[id])) return tx({ type: 'END' });
+    delete notes[id]; save('notes', notes); drawNotes();
     incoming = m; busy = true;
     if (contacts[id]) { contacts[id].code = m.from.code; save('contacts', contacts); drawList(); }
     $('askText').textContent = `${contacts[id]?.name || m.from.name} (${pretty(m.from.code)}) quiere enviarte ${m.files.length} archivo(s), ${mb(total(m.files))}: ${m.files.map((f) => f.name).join(', ')}`;
@@ -150,6 +164,28 @@ async function notify(body) {
   if (!document.hidden || window.Notification?.permission !== 'granted') return;
   const reg = await navigator.serviceWorker.ready;
   reg.showNotification('FilePass', { body, icon: 'icon-192.png', tag: 'filepass' });
+}
+
+const notes = load('notes', {}); // envíos que no llegaron
+const allowed = (id) => !blocked[id] && (!$('onlyContacts').checked || contacts[id]);
+
+function drawNotes() {
+  const list = Object.values(notes).sort((a, b) => b.at - a.at);
+  $('missed').classList.toggle('hidden', !list.length);
+  $('notes').replaceChildren(...list.map((n) => {
+    const remove = () => { delete notes[n.id]; save('notes', notes); drawNotes(); };
+    const when = new Date(n.at).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short' });
+    return el('li', {},
+      el('div', {}, el('strong', {}, contacts[n.id]?.name || n.name), el('small', {}, `${pretty(n.code)} · ${n.count} archivo(s) · ${when}`)),
+      el('button', { className: 'mini', onclick: () => { tx({ type: 'NUDGE', to: n.code }); } }, 'Pedir reenvío'),
+      el('button', { className: 'mini', onclick: remove }, 'Descartar'));
+  }));
+}
+
+function setView(view) {
+  document.body.classList.toggle('list', view === 'list');
+  for (const b of document.querySelectorAll('.viewbtn')) b.textContent = view === 'list' ? '▦ Ver como cuadros' : '☰ Ver como lista';
+  save('view', view);
 }
 
 function drawList() {
@@ -352,4 +388,7 @@ document.addEventListener('click', askPermission, { once: true });
 
 navigator.serviceWorker?.register('sw.js');
 drawList();
+drawNotes();
+for (const b of document.querySelectorAll('.viewbtn')) b.onclick = () => setView(document.body.classList.contains('list') ? 'grid' : 'list');
+setView(load('view', 'grid'));
 connect();
