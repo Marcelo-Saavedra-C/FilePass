@@ -72,6 +72,22 @@ app.get('/box/file/:id', (req, res) => {
   res.download(path.join(DIR, f.id), f.name);
 });
 
+app.post('/box/mine', (req, res) => {
+  const box = boxes.get(sha(req.get('x-secret')));
+  res.json((box?.files || []).map(({ id, name, size }) => ({ id, name, size })));
+});
+
+app.delete('/box/file/:id', (req, res) => {
+  const uid = sha(req.get('x-secret'));
+  const box = boxes.get(uid);
+  const f = box?.files.find((x) => x.id === req.params.id);
+  if (!f) return res.sendStatus(404);
+  drop(f);
+  box.files = box.files.filter((x) => x !== f);
+  if (!box.files.length) boxes.delete(uid);
+  res.sendStatus(204);
+});
+
 app.delete('/box', (req, res) => {
   const uid = sha(req.get('x-secret'));
   boxes.get(uid)?.files.forEach(drop);

@@ -76,8 +76,7 @@ async function start({ initiator, iceServers }) {
   channel.onmessage = (e) => {
     if (e.data !== 'OK') return;
     finish('Envío completado. Puedes elegir otros archivos');
-    files = [];
-    $('file').value = '';
+    picked.file = picked.file.filter((f) => !files.includes(f));
     preview('file');
   };
   await pc.setLocalDescription();
@@ -172,8 +171,38 @@ function drawList() {
   Object.keys(contacts).forEach((id, n) => ($('people').children[n].dataset.id = id));
 }
 
+const picked = { file: [], boxFiles: [] };
+
+function tile(name, size, ...actions) {
+  const ext = name.includes('.') ? name.split('.').pop().toLowerCase() : '';
+  const icon = /^(jpe?g|png|gif|webp|heic)$/.test(ext) ? '🖼️' : /^(mp4|mov|mkv|avi)$/.test(ext) ? '🎬' : /^(mp3|wav|ogg|m4a)$/.test(ext) ? '🎵' : /^(zip|rar|7z)$/.test(ext) ? '🗜️' : '📄';
+  return el('li', { className: 'tile', title: name }, el('span', { className: 'icon' }, icon), el('span', { className: 'fname' }, name), el('small', {}, size < 1048576 ? Math.ceil(size / 1024) + ' KB' : mb(size)), ...actions);
+}
+
 function preview(id) {
-  $(id + 'List').replaceChildren(...[...$(id).files].map((f) => el('li', {}, el('span', {}, f.name), el('small', {}, mb(f.size)))));
+  $(id + 'List').replaceChildren(...picked[id].map((f) => tile(f.name, f.size,
+    el('button', { className: 'x', title: 'Quitar', ariaLabel: 'Quitar ' + f.name, onclick: () => { picked[id] = picked[id].filter((x) => x !== f); preview(id); } }, '✕'))));
+}
+
+// Suma a lo ya elegido, sin repetir
+function add(id) {
+  const key = (f) => f.name + f.size + f.lastModified;
+  const have = new Set(picked[id].map(key));
+  picked[id].push(...[...$(id).files].filter((f) => !have.has(key(f))));
+  $(id).value = '';
+  preview(id);
+}
+
+async function loadMine() {
+  try {
+    const list = await (await api('/box/mine', { method: 'POST', headers: { 'x-secret': me.secret } })).json();
+    $('mineList').replaceChildren(...list.map((f) => tile(f.name, f.size,
+      el('button', { className: 'x', title: 'Eliminar', ariaLabel: 'Eliminar ' + f.name, onclick: async () => {
+        try { await api('/box/file/' + f.id, { method: 'DELETE', headers: { 'x-secret': me.secret } }); } catch (e) { $('boxMsg').textContent = e.message; }
+        loadMine();
+      } }, '✕'))));
+    $('mineTitle').textContent = list.length ? 'En mi carpeta (' + list.length + ')' : 'Mi carpeta está vacía';
+  } catch (e) { $('boxMsg').textContent = e.message; }
 }
 
 async function copy(code, target) {
@@ -193,6 +222,7 @@ async function copy(code, target) {
 }
 
 function tab(name) {
+  if (name === 'box') loadMine();
   for (const t of ['send', 'box', 'get']) {
     $(t + 'Panel').classList.toggle('hidden', t !== name);
     $(t + 'Tab').classList.toggle('active', t === name);
@@ -214,7 +244,7 @@ async function api(url, options) {
 }
 
 async function upload() {
-  const list = [...$('boxFiles').files];
+  const list = [...picked.boxFiles];
   const pass = $('private').checked ? $('boxPass').value : '';
   if (!list.length) return ($('boxMsg').textContent = 'Elige al menos un archivo');
   if ($('private').checked && !pass) return ($('boxMsg').textContent = 'Escribe una contraseña');
@@ -222,6 +252,9 @@ async function upload() {
     for (const f of list) {
       $('boxMsg').textContent = 'Subiendo ' + f.name + '…';
       await api('/box/file?name=' + encodeURIComponent(f.name), { method: 'POST', body: f, headers: { 'x-secret': me.secret, 'x-code': me.code, 'x-pass': encodeURIComponent(pass), 'content-type': 'application/octet-stream' } });
+      picked.boxFiles = picked.boxFiles.filter((x) => x !== f);
+      preview('boxFiles');
+      await loadMine();
     }
     $('boxMsg').textContent = 'Listo. Comparte tu código ' + pretty(me.code) + (pass ? ' y la contraseña' : '');
   } catch (e) { $('boxMsg').textContent = e.message; }
@@ -232,14 +265,22 @@ async function openBox() {
   try {
     const r = await api('/box/open', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: digits('from'), pass: $('fromPass').value }) });
     const list = await r.json();
-    const rows = list.map((f) => el('label', {}, el('input', { type: 'checkbox', value: f.id }), ` ${f.name} (${mb(f.size)})`));
+    const rows = el('ul', { className: 'picked' }, ...list.map((f) => {
+      const url = location.origin + '/box/file/' + f.id;
+      const check = el('input', { type: 'checkbox', value: f.id, ariaLabel: 'Seleccionar ' + f.name });
+      const item = tile(f.name, f.size, check, el('a', { className: 'mini', href: url, download: f.name }, '⬇ Bajar'));
+      item.onclick = (e) => { if (!e.target.closest('a, input')) check.checked = !check.checked; };
+      item.draggable = true; // En Chrome y Edge de PC permite arrastrarlo al escritorio
+      item.ondragstart = (e) => e.dataTransfer.setData('DownloadURL', `application/octet-stream:${f.name.replaceAll(':', '-')}:${url}`);
+      return item;
+    }));
     const get = el('button', { className: 'btn', onclick: async () => {
       for (const box of $('remote').querySelectorAll('input:checked')) {
         el('a', { href: '/box/file/' + box.value, download: '' }).click();
         await new Promise((ok) => setTimeout(ok, 700));
       }
     } }, 'Descargar seleccionados');
-    $('remote').replaceChildren(...rows, get);
+    $('remote').replaceChildren(rows, get);
   } catch (e) { $('remote').textContent = e.message; }
 }
 
@@ -263,8 +304,8 @@ function askPermission() {
   if (window.Notification?.permission === 'default') Notification.requestPermission();
 }
 
-$('file').onchange = (e) => { files = [...e.target.files]; preview('file'); };
-$('boxFiles').onchange = () => preview('boxFiles');
+$('file').onchange = () => add('file');
+$('boxFiles').onchange = () => add('boxFiles');
 $('myCode').onclick = () => me.code && copy(me.code, $('copyHint'));
 for (const zone of document.querySelectorAll('.drop')) {
   zone.ondragover = (e) => { e.preventDefault(); zone.classList.add('over'); };
@@ -282,6 +323,7 @@ for (const zone of document.querySelectorAll('.drop')) {
 for (const type of ['dragover', 'drop']) window.addEventListener(type, (e) => e.preventDefault());
 $('sendBtn').onclick = () => {
   const to = digits('to');
+  if (!busy) files = [...picked.file];
   if (busy) return status('Termina la transferencia actual');
   if (to.length !== 9 || !files.length) return status('Escribe el código de 9 dígitos y elige archivos');
   if (files.length > 50) return status('Máximo 50 archivos por envío');
@@ -299,7 +341,7 @@ $('boxTab').onclick = () => tab('box');
 $('getTab').onclick = () => tab('get');
 $('upload').onclick = upload;
 $('open').onclick = openBox;
-$('clear').onclick = async () => { await api('/box', { method: 'DELETE', headers: { 'x-secret': me.secret } }); $('boxMsg').textContent = 'Carpeta vaciada'; };
+$('clear').onclick = async () => { await api('/box', { method: 'DELETE', headers: { 'x-secret': me.secret } }); $('boxMsg').textContent = 'Carpeta vaciada'; loadMine(); };
 $('cancel').onclick = () => finish('Cancelado');
 ['yes', 'trust', 'no', 'block'].forEach((k) => ($(k).onclick = () => answer(k)));
 $('name').value = me.name;
