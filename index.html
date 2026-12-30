@@ -18,38 +18,49 @@
         <span id="statusIndicator" class="status-indicator"></span>
       </div>
 
-      <p class="panel-instruction">Tu código</p>
-      <div id="myCode" class="code-display">------</div>
-
+      <button id="myCode" class="code-display" title="Copiar mi código">------</button>
+      <p id="copyHint" class="hint">Tu código · toca para copiar</p>
       <div id="ask" class="file-card hidden">
         <p id="askText" class="file-info-text"></p>
         <button id="yes" class="btn btn-success">Aceptar</button>
         <button id="trust" class="btn">Aceptar y agregar a contactos</button>
-        <button id="no" class="btn">Rechazar</button>
-        <button id="block" class="btn">Bloquear</button>
+        <button id="no" class="btn ghost">Rechazar</button>
+        <button id="block" class="btn ghost">Bloquear</button>
       </div>
-
-      <div class="tabs">
+      <nav class="tabs">
         <button id="sendTab" class="tab-btn active">Enviar</button>
-        <button id="boxTab" class="tab-btn">Carpetas</button>
-      </div>
+        <button id="boxTab" class="tab-btn">Mi carpeta</button>
+        <button id="getTab" class="tab-btn">Descargar</button>
+      </nav>
       <div id="sendPanel" class="stack">
         <input id="to" class="code-input" maxlength="11" inputmode="numeric" placeholder="Código de destino" aria-label="Código de destino">
-        <input id="file" type="file" multiple aria-label="Archivos a enviar">
+        <label class="drop" data-input="file">
+          <strong>Arrastra archivos aquí</strong><span>o toca para elegirlos</span>
+          <input id="file" type="file" multiple aria-label="Archivos a enviar">
+        </label>
+        <ul id="fileList" class="picked"></ul>
         <button id="sendBtn" class="btn">Enviar archivos</button>
       </div>
-      <div id="boxPanel" class="stack hidden">
-        <h2>Compartir desde mi carpeta</h2>
-        <input id="boxFiles" type="file" multiple aria-label="Archivos a compartir">
+      <div id="boxPanel" class="stack zone mine hidden">
+        <h2>📤 Mi carpeta</h2>
+        <p class="hint">Lo que subas aquí lo pueden descargar quienes tengan tu código.</p>
+        <label class="drop" data-input="boxFiles">
+          <strong>Arrastra archivos aquí</strong><span>o toca para elegirlos</span>
+          <input id="boxFiles" type="file" multiple aria-label="Archivos para mi carpeta">
+        </label>
+        <ul id="boxFilesList" class="picked"></ul>
         <label><input id="private" type="checkbox"> Privada, con contraseña</label>
         <input id="boxPass" type="password" placeholder="Contraseña" aria-label="Contraseña de mi carpeta">
-        <button id="upload" class="btn">Subir archivos</button>
-        <button id="clear" class="btn">Vaciar mi carpeta</button>
-        <p id="boxMsg" class="panel-instruction">Los archivos duran como máximo 24 horas.</p>
-        <h2>Abrir la carpeta de otro</h2>
-        <input id="from" class="code-input" maxlength="11" inputmode="numeric" placeholder="Código" aria-label="Código de la carpeta">
+        <button id="upload" class="btn">Subir a mi carpeta</button>
+        <button id="clear" class="btn ghost">Vaciar mi carpeta</button>
+        <p id="boxMsg" class="hint">Los archivos duran como máximo 24 horas.</p>
+      </div>
+      <div id="getPanel" class="stack zone other hidden">
+        <h2>📥 Carpeta de otra persona</h2>
+        <p class="hint">Escribe su código para ver y descargar sus archivos.</p>
+        <input id="from" class="code-input" maxlength="11" inputmode="numeric" placeholder="Su código" aria-label="Código de la otra persona">
         <input id="fromPass" type="password" placeholder="Contraseña (si es privada)" aria-label="Contraseña">
-        <button id="open" class="btn">Ver archivos</button>
+        <button id="open" class="btn btn-success">Ver archivos</button>
         <div id="remote" class="stack"></div>
       </div>
       <div class="file-card">

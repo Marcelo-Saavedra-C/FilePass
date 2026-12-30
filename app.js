@@ -78,6 +78,7 @@ async function start({ initiator, iceServers }) {
     finish('Envío completado. Puedes elegir otros archivos');
     files = [];
     $('file').value = '';
+    preview('file');
   };
   await pc.setLocalDescription();
   tx({ type: 'SIGNAL', data: { sdp: pc.localDescription } });
@@ -154,7 +155,7 @@ async function notify(body) {
 
 function drawList() {
   const button = (text, onclick) => el('button', { className: 'mini', onclick }, text);
-  const row = (name, code, ...actions) => el('li', {}, el('div', {}, el('strong', {}, name), el('small', {}, code ? pretty(code) : 'Código aún desconocido')), ...actions);
+  const row = (name, code, ...actions) => el('li', {}, el('div', {}, el('strong', {}, name), code ? el('button', { className: 'copy', onclick: (e) => copy(code, e.target) }, pretty(code) + ' 📋') : el('small', {}, 'Código aún desconocido')), ...actions);
   const store = () => { save('contacts', contacts); save('blocked', blocked); drawList(); };
   $('people').replaceChildren(
     ...Object.entries(contacts).map(([id, c]) => row(c.name, c.code,
@@ -171,8 +172,28 @@ function drawList() {
   Object.keys(contacts).forEach((id, n) => ($('people').children[n].dataset.id = id));
 }
 
+function preview(id) {
+  $(id + 'List').replaceChildren(...[...$(id).files].map((f) => el('li', {}, el('span', {}, f.name), el('small', {}, mb(f.size)))));
+}
+
+async function copy(code, target) {
+  try { await navigator.clipboard.writeText(code); }
+  catch {
+    const box = el('textarea', { value: code });
+    document.body.append(box);
+    box.select();
+    const ok = document.execCommand('copy');
+    box.remove();
+    if (!ok) return;
+  }
+  const before = target.textContent;
+  if (before === '¡Copiado!') return;
+  target.textContent = '¡Copiado!';
+  setTimeout(() => (target.textContent = before), 1500);
+}
+
 function tab(name) {
-  for (const t of ['send', 'box']) {
+  for (const t of ['send', 'box', 'get']) {
     $(t + 'Panel').classList.toggle('hidden', t !== name);
     $(t + 'Tab').classList.toggle('active', t === name);
   }
@@ -242,7 +263,23 @@ function askPermission() {
   if (window.Notification?.permission === 'default') Notification.requestPermission();
 }
 
-$('file').onchange = (e) => (files = [...e.target.files]);
+$('file').onchange = (e) => { files = [...e.target.files]; preview('file'); };
+$('boxFiles').onchange = () => preview('boxFiles');
+$('myCode').onclick = () => me.code && copy(me.code, $('copyHint'));
+for (const zone of document.querySelectorAll('.drop')) {
+  zone.ondragover = (e) => { e.preventDefault(); zone.classList.add('over'); };
+  zone.ondragleave = () => zone.classList.remove('over');
+  zone.ondrop = (e) => {
+    e.preventDefault();
+    zone.classList.remove('over');
+    const input = $(zone.dataset.input);
+    if (!e.dataTransfer.files.length) return;
+    input.files = e.dataTransfer.files;
+    input.onchange({ target: input });
+  };
+}
+// Soltar fuera de la zona no debe abrir el archivo y salir de la página
+for (const type of ['dragover', 'drop']) window.addEventListener(type, (e) => e.preventDefault());
 $('sendBtn').onclick = () => {
   const to = digits('to');
   if (busy) return status('Termina la transferencia actual');
@@ -259,6 +296,7 @@ $('sendBtn').onclick = () => {
 };
 $('sendTab').onclick = () => tab('send');
 $('boxTab').onclick = () => tab('box');
+$('getTab').onclick = () => tab('get');
 $('upload').onclick = upload;
 $('open').onclick = openBox;
 $('clear').onclick = async () => { await api('/box', { method: 'DELETE', headers: { 'x-secret': me.secret } }); $('boxMsg').textContent = 'Carpeta vaciada'; };

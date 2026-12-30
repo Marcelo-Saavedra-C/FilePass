@@ -288,3 +288,35 @@ input:not([type=file], [type=checkbox]) { background: var(--bg); color: var(--te
 #people li div { flex: 1; min-width: 9rem; }
 #people small { display: block; color: var(--text-muted); letter-spacing: 1px; }
 .mini { background: transparent; color: var(--accent); border: 1px solid var(--border); border-radius: 8px; padding: 0.4rem 0.6rem; cursor: pointer; }
+
+/* --- Rediseño --- */
+body { align-items: flex-start; padding: 1rem 0.75rem; }
+.hidden { display: none !important; }
+.code-display { display: block; cursor: pointer; margin-bottom: 0.25rem; font-size: clamp(1.6rem, 8vw, 2.2rem); letter-spacing: 2px; }
+.hint { font-size: 0.8rem; color: var(--text-muted); text-align: center; }
+.tabs { grid-template-columns: repeat(3, 1fr); margin-top: 1rem; }
+.tab-btn { min-height: 44px; }
+.tab-btn.active { background: var(--accent); color: var(--bg); }
+.zone { border: 1px solid; border-radius: 12px; padding: 1rem; }
+.mine { border-color: var(--accent); }
+.other { border-color: var(--success); }
+.zone h2 { margin: 0; text-align: center; }
+.drop { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; padding: 1.5rem 1rem; border: 2px dashed var(--border); border-radius: 12px; cursor: pointer; text-align: center; position: relative; }
+.drop span { font-size: 0.8rem; color: var(--text-muted); }
+.drop input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.drop.over, .drop:hover, .drop:focus-within { border-color: var(--accent); background: rgba(56, 189, 248, 0.08); }
+.picked { list-style: none; }
+.picked:empty { display: none; }
+.picked li, #remote label { display: flex; gap: 0.5rem; align-items: center; justify-content: space-between; padding: 0.6rem; background: var(--bg); border-radius: 8px; font-size: 0.85rem; overflow-wrap: anywhere; }
+#remote label { justify-content: flex-start; }
+.picked small { white-space: nowrap; color: var(--text-muted); }
+.btn, .mini { min-height: 44px; }
+input:not([type=file], [type=checkbox]) { font-size: 1rem; min-height: 44px; }
+.ghost { background: transparent; color: var(--text-muted); border: 1px solid var(--border); }
+.ghost:hover { background: var(--border); color: var(--text); }
+summary { cursor: pointer; font-weight: 700; }
+#people li { background: var(--bg); border: 0; border-radius: 10px; padding: 0.75rem; margin-bottom: 0.5rem; }
+#people li div { flex-basis: 100%; }
+#people li > button { flex: 1; }
+.copy { display: block; background: none; border: 0; color: var(--accent); cursor: pointer; font-size: 1rem; letter-spacing: 1px; padding: 0.4rem 0; }
+#people:empty::after { content: "Aún no tienes contactos. Al recibir, toca “Aceptar y agregar a contactos”."; font-size: 0.8rem; color: var(--text-muted); }
